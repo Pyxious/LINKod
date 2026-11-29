@@ -329,7 +329,7 @@
     async function precacheActivePageAssets() {
         if (!('caches' in window) || !navigator.onLine) return;
         try {
-            const cache = await caches.open('linkod-pwa-v12');
+            const cache = await caches.open('linkod-worker-v9');
             const stylesheets = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map(el => el.href).filter(Boolean);
             const scripts = Array.from(document.querySelectorAll('script[src]')).map(el => el.src).filter(Boolean);
             const images = Array.from(document.querySelectorAll('img[src]')).map(el => el.src).filter(Boolean);
@@ -366,14 +366,14 @@
     async function precacheWorkerPages() {
         if (!('caches' in window) || !navigator.onLine) return;
         try {
-            const cache = await caches.open('linkod-pwa-v12');
+            const cache = await caches.open('linkod-worker-v9');
 
             // 1. Cache main index routes
             const mainRoutes = ['/worker/job-orders', '/worker/dashboard'];
             for (const route of mainRoutes) {
                 try {
                     const res = await fetch(route, { credentials: 'same-origin' });
-                    if (res && res.ok && !res.redirected) {
+                    if (res && res.ok) {
                         await cache.put(route, res.clone());
                         await cache.put(window.location.origin + route, res);
                     }
@@ -391,7 +391,7 @@
                     const match = await cache.match(link);
                     if (!match) {
                         const res = await fetch(link, { credentials: 'same-origin' });
-                        if (res && res.ok && !res.redirected) {
+                        if (res && res.ok) {
                             await cache.put(link, res.clone());
                             await cache.put(window.location.origin + link, res);
                         }
