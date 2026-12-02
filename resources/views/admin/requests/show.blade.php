@@ -233,11 +233,11 @@
                      class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
                      x-transition.opacity>
                     <div @click.outside="if (!merging) showMergeModal = false"
-                         class="w-full max-w-2xl bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden">
-                        <div class="px-6 py-4 bg-[#fffde7] dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between">
+                         class="w-full max-w-2xl bg-white dark:bg-[#1c1c1e] border border-gray-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+                        <div class="px-5 py-3.5 bg-[#fffde7] dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
                             <div>
-                                <h3 class="text-base font-extrabold text-[#0033a0] dark:text-blue-400">Mark &amp; Merge Recurring / Duplicate Requisitions</h3>
-                                <p class="text-xs text-slate-600 dark:text-gray-400">Check which duplicate entries to consolidate into a single primary requisition</p>
+                                <h3 class="text-sm sm:text-base font-extrabold text-[#0033a0] dark:text-blue-400">Mark &amp; Merge Recurring / Duplicate Requisitions</h3>
+                                <p class="text-[11px] sm:text-xs text-slate-600 dark:text-gray-400">Select duplicate entries to merge into the primary requisition</p>
                             </div>
                             <button type="button" @click="showMergeModal = false" :disabled="merging" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -247,122 +247,109 @@
                         <form method="POST"
                               action="{{ route('admin.requests.merge', $serviceRequest->request_id) }}"
                               @submit="merging = true"
-                              class="p-6 space-y-4">
+                              class="flex flex-col flex-1 min-h-0">
                             @csrf
 
-                            <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300 mb-1.5">
-                                    1. Primary (First) Requisition to Keep Active
-                                </label>
-                                <select name="target_request_id"
-                                        x-model="selectedTargetId"
-                                        @change="onTargetChange()"
-                                        class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#0033a0]">
-                                    @foreach($allGroupEntries as $idx => $entry)
-                                        <option value="{{ $entry->request_id }}">
-                                            #{{ str_pad((string) $entry->request_id, 4, '0', STR_PAD_LEFT) }} ({{ $entry->tracking_code }}) — {{ $entry->title }}{{ $idx === 0 ? ' [First Entry]' : '' }} • {{ $entry->current_status }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div>
-                                <div class="flex items-center justify-between mb-1.5">
-                                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300">
-                                        2. Mark Duplicate Entries to Merge (<span x-text="selectedDuplicateIds.length"></span> of {{ max(0, $allGroupEntries->count() - 1) }} checked)
+                            <div class="p-5 space-y-3.5 overflow-y-auto flex-1 custom-modal-scroll">
+                                <div>
+                                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300 mb-1.5">
+                                        1. Primary Requisition to Keep
                                     </label>
-                                    <div class="flex items-center gap-2 text-[11px] font-bold">
-                                        <button type="button" @click="selectAllDuplicates()" class="text-[#0033a0] dark:text-blue-400 hover:underline cursor-pointer">Check All</button>
-                                        <span class="text-gray-300 dark:text-zinc-700">|</span>
-                                        <button type="button" @click="clearDuplicates()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 hover:underline cursor-pointer">Uncheck All</button>
+                                    <select name="target_request_id"
+                                            x-model="selectedTargetId"
+                                            @change="onTargetChange()"
+                                            class="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#0033a0]">
+                                        @foreach($allGroupEntries as $idx => $entry)
+                                            <option value="{{ $entry->request_id }}">
+                                                {{ $entry->tracking_code }} — {{ \Illuminate\Support\Str::limit($entry->title, 45) }}{{ $idx === 0 ? ' (First)' : '' }} • {{ $entry->current_status }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300">
+                                            2. Duplicate Entries (<span x-text="selectedDuplicateIds.length"></span> of {{ max(0, $allGroupEntries->count() - 1) }} selected)
+                                        </label>
+                                        <div class="flex items-center gap-2 text-[11px] font-bold">
+                                            <button type="button" @click="selectAllDuplicates()" class="text-[#0033a0] dark:text-blue-400 hover:underline cursor-pointer">Check All</button>
+                                            <span class="text-gray-300 dark:text-zinc-700">|</span>
+                                            <button type="button" @click="clearDuplicates()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 hover:underline cursor-pointer">Uncheck All</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="max-h-48 overflow-y-auto custom-modal-scroll space-y-1.5 pr-1 border border-gray-200 dark:border-zinc-800 rounded-xl p-2.5 bg-slate-50/70 dark:bg-zinc-900/60">
+                                        @foreach($allGroupEntries as $entry)
+                                            @php
+                                                $entrySubmitter = trim(($entry->client->user->first_name ?? '') . ' ' . ($entry->client->user->last_name ?? ''));
+                                                $entryDate = $entry->submitted_at ? $entry->submitted_at->format('M d, Y') : '';
+                                            @endphp
+                                            <label :class="String(selectedTargetId) === '{{ $entry->request_id }}'
+                                                       ? 'bg-blue-50/80 dark:bg-blue-950/30 border-[#0033a0]/40 cursor-default'
+                                                       : (selectedDuplicateIds.includes('{{ $entry->request_id }}')
+                                                           ? 'bg-white dark:bg-[#1c1c1e] border-gray-200 dark:border-zinc-800 cursor-pointer'
+                                                           : 'bg-white/60 dark:bg-zinc-900/40 border-gray-200/70 dark:border-zinc-800/70 opacity-75 cursor-pointer')"
+                                                   class="flex items-center gap-3 px-3 py-2 rounded-xl border transition select-none">
+                                                <template x-if="String(selectedTargetId) === '{{ $entry->request_id }}'">
+                                                    <input type="checkbox" checked disabled class="rounded border-gray-300 text-[#0033a0] opacity-70 cursor-not-allowed shrink-0">
+                                                </template>
+                                                <template x-if="String(selectedTargetId) !== '{{ $entry->request_id }}'">
+                                                    <input type="checkbox"
+                                                           name="duplicate_ids[]"
+                                                           value="{{ $entry->request_id }}"
+                                                           x-model="selectedDuplicateIds"
+                                                           class="rounded border-gray-300 text-[#0033a0] focus:ring-[#0033a0] cursor-pointer shrink-0">
+                                                </template>
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                                                            {{ $entry->tracking_code }} — {{ $entry->title }}
+                                                        </span>
+                                                        <span x-show="String(selectedTargetId) === '{{ $entry->request_id }}'"
+                                                              class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#0033a0] text-white shrink-0">
+                                                            Primary
+                                                        </span>
+                                                        <span x-show="String(selectedTargetId) !== '{{ $entry->request_id }}' && selectedDuplicateIds.includes('{{ $entry->request_id }}')"
+                                                              class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 shrink-0">
+                                                            Merge &amp; Close
+                                                        </span>
+                                                        <span x-show="String(selectedTargetId) !== '{{ $entry->request_id }}' && !selectedDuplicateIds.includes('{{ $entry->request_id }}')"
+                                                              class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400 shrink-0">
+                                                            Keep Separate
+                                                        </span>
+                                                    </div>
+                                                    <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                                        {{ $entrySubmitter ?: 'Client' }} • {{ $entry->current_status }}{{ $entryDate ? ' • ' . $entryDate : '' }}
+                                                    </p>
+                                                </div>
+                                            </label>
+                                        @endforeach
                                     </div>
                                 </div>
 
-                                <div class="max-h-60 overflow-y-auto space-y-2 pr-1 border border-gray-200 dark:border-zinc-800 rounded-xl p-3 bg-slate-50/70 dark:bg-zinc-900/60">
-                                    @foreach($allGroupEntries as $entry)
-                                        @php
-                                            $entryPad = str_pad((string) $entry->request_id, 4, '0', STR_PAD_LEFT);
-                                            $rawEntryDesc = trim((string) ($entry->description ?? ''));
-                                            if (str_starts_with($rawEntryDesc, '{') && str_ends_with($rawEntryDesc, '}')) {
-                                                $parsedEntry = json_decode($rawEntryDesc, true);
-                                                $rawEntryDesc = trim((string) ($parsedEntry['general_description'] ?? $parsedEntry['activity_title'] ?? ''));
-                                            }
-                                        @endphp
-                                        <label :class="String(selectedTargetId) === '{{ $entry->request_id }}'
-                                                   ? 'bg-blue-50/80 dark:bg-blue-950/30 border-[#0033a0]/40'
-                                                   : (selectedDuplicateIds.includes('{{ $entry->request_id }}')
-                                                       ? 'bg-white dark:bg-[#1c1c1e] border-gray-200 dark:border-zinc-800 cursor-pointer'
-                                                       : 'bg-white/60 dark:bg-zinc-900/40 border-gray-200/70 dark:border-zinc-800/70 opacity-75 cursor-pointer')"
-                                               class="flex items-start gap-3 p-3 rounded-xl border transition">
-                                            <template x-if="String(selectedTargetId) === '{{ $entry->request_id }}'">
-                                                <input type="checkbox" checked disabled class="mt-0.5 rounded border-gray-300 text-[#0033a0] opacity-70 cursor-not-allowed">
-                                            </template>
-                                            <template x-if="String(selectedTargetId) !== '{{ $entry->request_id }}'">
-                                                <input type="checkbox"
-                                                       name="duplicate_ids[]"
-                                                       value="{{ $entry->request_id }}"
-                                                       x-model="selectedDuplicateIds"
-                                                       class="mt-0.5 rounded border-gray-300 text-[#0033a0] focus:ring-[#0033a0] cursor-pointer">
-                                            </template>
-                                            <div class="flex-1 min-w-0">
-                                                <div class="flex items-center justify-between gap-2 flex-wrap">
-                                                    <span class="text-xs sm:text-[13px] font-extrabold text-slate-900 dark:text-white">
-                                                        #{{ $entryPad }} ({{ $entry->tracking_code }}) — {{ $entry->title }}
-                                                    </span>
-                                                    <span x-show="String(selectedTargetId) === '{{ $entry->request_id }}'"
-                                                          class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#0033a0] text-white">
-                                                        Primary (Kept)
-                                                    </span>
-                                                    <span x-show="String(selectedTargetId) !== '{{ $entry->request_id }}' && selectedDuplicateIds.includes('{{ $entry->request_id }}')"
-                                                          class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                                                        Will Merge &amp; Close
-                                                    </span>
-                                                    <span x-show="String(selectedTargetId) !== '{{ $entry->request_id }}' && !selectedDuplicateIds.includes('{{ $entry->request_id }}')"
-                                                          class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400">
-                                                        Unchecked (Keep Separate)
-                                                    </span>
-                                                </div>
-                                                <p class="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">
-                                                    By {{ $entry->client->user->first_name ?? '' }} {{ $entry->client->user->last_name ?? '' }}
-                                                    @if($rawEntryDesc !== '')
-                                                        • "{{ \Illuminate\Support\Str::limit($rawEntryDesc, 90) }}"
-                                                    @endif
-                                                </p>
-                                            </div>
-                                        </label>
-                                    @endforeach
+                                <div>
+                                    <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300 mb-1.5">
+                                        Optional Note
+                                    </label>
+                                    <textarea name="remarks"
+                                              rows="2"
+                                              placeholder="e.g., Merged duplicate entries for the same concern."
+                                              class="w-full px-3.5 py-2 bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#0033a0]"></textarea>
                                 </div>
                             </div>
 
-                            <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-gray-300 mb-1.5">
-                                    Optional Note for Audit &amp; Submitters
-                                </label>
-                                <textarea name="remarks"
-                                          rows="2"
-                                          placeholder="e.g., Consolidated duplicate submissions for the same concern and location."
-                                          class="w-full px-3.5 py-2.5 bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-700 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#0033a0]"></textarea>
-                            </div>
-
-                            <div class="p-3.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs text-slate-700 dark:text-gray-300 space-y-1">
-                                <p class="font-bold text-[#0033a0] dark:text-blue-300">What happens when you merge:</p>
-                                <ul class="list-disc pl-4 space-y-0.5">
-                                    <li>All checked duplicates have their messages, descriptions, and attachments consolidated into the primary requisition.</li>
-                                    <li>Checked duplicates are closed as <strong>Merged (Cancelled)</strong> and will <strong>not</strong> count toward the 4/month recurring cap.</li>
-                                </ul>
-                            </div>
-
-                            <div class="flex items-center justify-end gap-2.5 pt-2">
+                            <div class="px-5 py-3.5 bg-gray-50 dark:bg-zinc-900 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-end gap-2.5 shrink-0">
                                 <button type="button"
                                         @click="showMergeModal = false"
                                         :disabled="merging"
-                                        class="px-4 py-2 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-gray-300 rounded-xl text-xs font-bold transition">
+                                        class="px-4 py-2 bg-white dark:bg-zinc-800 border border-gray-300 dark:border-zinc-700 hover:bg-gray-100 dark:hover:bg-zinc-700 text-slate-700 dark:text-gray-300 rounded-xl text-xs font-bold transition cursor-pointer">
                                     Cancel
                                 </button>
                                 <button type="submit"
                                         :disabled="merging || selectedDuplicateIds.length === 0"
-                                        class="px-5 py-2 bg-[#0033a0] hover:bg-[#002480] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5">
-                                    <span x-text="merging ? 'Merging...' : ('Merge ' + selectedDuplicateIds.length + ' Selected')">Confirm Merge</span>
+                                        class="px-5 py-2 bg-[#0033a0] hover:bg-[#002480] disabled:opacity-60 text-white rounded-xl text-xs font-bold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer">
+                                    <span x-text="merging ? 'Merging...' : ('Confirm Merge (' + selectedDuplicateIds.length + ' Selected)')">Confirm Merge</span>
                                 </button>
                             </div>
                         </form>
