@@ -244,11 +244,30 @@
                                     default => 'bg-gray-50 text-gray-700 border-gray-200 dark:bg-zinc-800 dark:text-gray-300 dark:border-zinc-700'
                                 };
                             @endphp
+                            @php
+                                $dupSig = \App\Models\ServiceRequest::buildSameDetailsSignature(
+                                    (int) $req->category_id,
+                                    $req->title,
+                                    $req->campus,
+                                    $req->location
+                                );
+                                $isActiveDup = !$req->isResolved() && (($activeDuplicateCounts[$dupSig] ?? 0) >= 2);
+                                $showRecurringBadge = $isActiveDup || $req->is_recurring;
+                            @endphp
                             <tr class="hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 transition">
                                 <td class="py-3 pr-3 font-mono font-bold text-[#0033a0] dark:text-blue-400 whitespace-nowrap">
-                                    <a href="{{ route('admin.requests.show', $req->request_id) }}" class="hover:underline">
-                                        {{ $reqCode }}
-                                    </a>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <a href="{{ route('admin.requests.show', $req->request_id) }}" class="hover:underline">
+                                            {{ $reqCode }}
+                                        </a>
+                                        @if($showRecurringBadge)
+                                            <a href="{{ route('admin.requests.show', $req->request_id) }}"
+                                               class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300 dark:border-rose-800 hover:bg-rose-200 dark:hover:bg-rose-900/60 transition font-sans"
+                                               title="{{ $isActiveDup ? 'Duplicate / Recurring active request' : 'Recurring Problem: ' . $req->recurring_count . ' identical requests this month' }}">
+                                                Recurring
+                                            </a>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="py-3 px-3 font-semibold text-gray-800 dark:text-gray-200 truncate max-w-[200px]" title="{{ $req->title }}">
                                     {{ $req->title }}
@@ -267,7 +286,13 @@
                                     </span>
                                 </td>
                                 <td class="py-3 pl-3 text-right text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
-                                    {{ $req->submitted_at ? \Carbon\Carbon::parse($req->submitted_at)->format('m/d/Y') : 'N/A' }}
+                                    @if($req->submitted_at)
+                                        @php $submittedCarbon = \Carbon\Carbon::parse($req->submitted_at); @endphp
+                                        <div>{{ $submittedCarbon->format('m/d/Y') }}</div>
+                                        <div class="text-[10px] text-gray-400 dark:text-gray-500 font-normal">({{ $submittedCarbon->diffForHumans() }})</div>
+                                    @else
+                                        N/A
+                                    @endif
                                 </td>
                             </tr>
                         @empty

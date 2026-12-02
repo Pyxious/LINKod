@@ -20,7 +20,11 @@ class DashboardController extends Controller
             $requestsToday    = ServiceRequest::whereDate('submitted_at', today())->count();
 
             $totalWorkers     = Worker::whereHas('staff.user', fn($q) => $q->where('role', 'worker'))->count();
-            $availableWorkers = Worker::whereHas('staff.user', fn($q) => $q->where('role', 'worker'))->where('is_available', true)->count();
+            $availableWorkers = Worker::whereHas('staff.user', fn($q) => $q->where('role', 'worker'))
+                ->whereDoesntHave('projects', function ($q) {
+                    $q->whereHas('latestHistory', fn($h) => $h->whereNotIn('current_status', ['Completed', 'Cancelled']));
+                })
+                ->count();
             $availablePct     = $totalWorkers > 0 ? round(($availableWorkers / $totalWorkers) * 100) : 0;
 
             // Task status breakdown from project_history (single grouped query instead of 6 separate subqueries)
@@ -123,6 +127,21 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        ServiceRequest::warmRecurringCounts($recentRequests);
+
+        $activeDuplicateCounts = ServiceRequest::whereDoesntHave('latestHistory', function ($q) {
+            $q->whereIn('current_status', ['Completed', 'Cancelled', 'Rejected']);
+        })
+            ->get(['request_id', 'category_id', 'title', 'campus', 'location'])
+            ->groupBy(fn ($r) => ServiceRequest::buildSameDetailsSignature(
+                (int) $r->category_id,
+                $r->title,
+                $r->campus,
+                $r->location
+            ))
+            ->map(fn ($group) => $group->count())
+            ->all();
+
         // ── Per-user notifications (NOT cached — must be live per user) ──
         $user          = auth()->user();
         $notifications = $user ? $user->notifications()->latest('sent_at')->take(10)->get() : collect();
@@ -134,7 +153,8 @@ class DashboardController extends Controller
         return view('admin.dashboard', compact(
             'totalRequests', 'requestsToday', 'activeTasks', 'availableWorkers', 'totalWorkers',
             'availablePct', 'completionRate', 'completedThisMonth', 'taskStatus',
-            'requestProgress', 'realTimeMonitoring', 'recentRequests', 'notifications', 'unreadCount'
+            'requestProgress', 'realTimeMonitoring', 'recentRequests', 'activeDuplicateCounts',
+            'notifications', 'unreadCount'
         ));
     }
 
